@@ -1,4 +1,4 @@
-// SSimDownscaler Hermite Nonlinear v2, derived from SSimDownscaler.glsl.
+// SSimDownscaler Hermite Nonlinear v2.1, derived from SSimDownscaler.glsl.
 // mpv gpu-next / libplacebo, intended for SDR with the following settings
 //   dscale=hermite
 //   correct-downscaling=yes
@@ -6,7 +6,16 @@
 // The main scaler supplies the first moment. Keep both moments in its
 // working RGB space. No transfer conversion or global RGB clipping here.
 // Use only one SSIM downscaler. Both axes must shrink after pre-scaling.
-// Tuning constants are in passes 3 (gain, noise) and 4 (anti-ringing).
+// Set in mpv.conf with glsl-shader-opts-append=ssim_ar=0.85
+// 0.0 bypasses only the local limiter. 1.0 strictly limits each channel
+// to the local 3x3 Hermite range. Gain and noise stay in pass 3.
+
+//!PARAM ssim_ar
+//!DESC SSIM downscaler local anti-ringing strength
+//!TYPE float
+//!MINIMUM 0.0
+//!MAXIMUM 1.0
+0.85
 
 //!HOOK POSTKERNEL
 //!BIND HOOKED
@@ -124,9 +133,6 @@ vec4 hook() {
 //!WHEN PREKERNEL.w HOOKED.w > PREKERNEL.h HOOKED.h > *
 //!DESC SSIM Hermite NL 4/4 - reconstruction and local anti-ringing
 
-// 0.0 disables the limiter, 1.0 enforces the full local Hermite range.
-#define HN_ANTI_RINGING 0.85
-
 vec4 hook() {
     vec4 base = HOOKED_tex(HOOKED_pos);
     // Four bilinear samples integrate the separable [1 2 1] / 4 kernel.
@@ -146,6 +152,6 @@ vec4 hook() {
             hi = max(hi, v);
         }
     }
-    float ar = clamp(HN_ANTI_RINGING, 0.0, 1.0);
+    float ar = clamp(ssim_ar, 0.0, 1.0);
     return vec4(mix(result, clamp(result, lo, hi), ar), base.a);
 }
